@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Šeimos Kalėdų mūšis</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--bg:#101b25;--panel:#1b2d39;--gold:#f3ca70;--muted:#b3c2ca;--line:#3a5361}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at top,#2b4651,#101b25 65%);color:#fff;font:16px system-ui,Arial;min-height:100vh}
+main{max-width:820px;margin:auto;padding:20px 14px 60px}.head{text-align:center;padding:12px 0 18px}.tree{font-size:35px}.head h1{font-size:clamp(28px,6vw,42px);color:var(--gold);margin:3px}.head p{color:var(--muted);margin:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:20px;margin:13px 0;box-shadow:0 12px 30px #0003}
+h2{margin:0 0 13px}p{line-height:1.5}.muted{color:var(--muted)}input{display:block;width:100%;padding:14px;border:1px solid #536a76;border-radius:11px;background:#0e1a22;color:white;font:inherit;margin:7px 0 13px}
+button{border:0;border-radius:11px;padding:13px 16px;background:var(--gold);color:#17232a;font-weight:750;font:inherit;cursor:pointer;margin:4px 5px 4px 0}button.alt{background:#35515f;color:white}button.red{background:#a94343;color:white}button:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row button{flex:1}.hidden{display:none!important}.code{font-size:clamp(30px,8vw,48px);font-weight:850;letter-spacing:7px;text-align:center;color:var(--gold);padding:10px}
+.tag{color:var(--gold);font-size:13px;font-weight:800;letter-spacing:1px}.question{font-size:clamp(22px,4.5vw,32px);line-height:1.2;margin:12px 0 18px}.choice{display:block;width:100%;text-align:left;background:#2b4552;color:white;border:1px solid #4b6877;padding:15px;margin:8px 0}.choice.chosen{outline:3px solid var(--gold)}.choice.good{background:#236044}.choice.bad{background:#713e42}
+.status{background:#10212b;border-radius:10px;padding:11px;margin:10px 0;color:var(--muted)}.score{display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line)}.score:last-child{border:0}.small{font-size:13px;color:var(--muted)}.center{text-align:center}
+</style></head><body><main>
+<header class="head"><div class="tree">🎄 ✨ 🎄</div><h1>Šeimos Kalėdų mūšis</h1><p>25 klausimai · 5 turai · 10 taškų už teisingą atsakymą</p></header>
+<section id="home" class="card"><h2>Kas žaisi?</h2><p class="muted">Vedėjas kuria kambarį, o šeimos nariai prisijungia savo telefonais su 6 skaitmenų kodu.</p><div class="row"><button onclick="hostStart()">Aš – vedėjas</button><button class="alt" onclick="show('join')">Prisijungti kaip žaidėjui</button></div><p class="small">Visi turi būti prisijungę prie interneto. Vedėjo naršyklės langas turi likti atidarytas viso žaidimo metu.</p></section>
+<section id="join" class="card hidden"><h2>Prisijungimas</h2><label>Tavo vardas</label><input id="pname" maxlength="24" placeholder="Pvz., Rokas"><label>6 skaitmenų kambario kodas</label><input id="pinInput" maxlength="6" inputmode="numeric" placeholder="123456"><button onclick="joinRoom()">Prisijungti</button><button class="alt" onclick="show('home')">Atgal</button><div id="joinStatus" class="status hidden"></div></section>
+<section id="host" class="hidden">
+<div class="card"><span class="tag">VEDĖJO EKRANAS</span><h2>Prisijunkite prie žaidimo</h2><div class="code" id="pinOut">------</div><div class="status" id="hostStatus">Kuriamas kambarys…</div><div id="hostPlayers" class="muted">Laukiama žaidėjų.</div><div class="row"><button id="startBtn" onclick="startGame()" disabled>Pradėti žaidimą</button><button class="alt" onclick="copyPin()">Kopijuoti kodą</button></div></div>
+<div class="card"><div class="tag" id="hostRound">LAUKIAMA</div><div class="question" id="hostQ">Kai žaidimas prasidės, čia bus rodomas klausimas.</div><div id="hostOpts"></div><div class="row"><button onclick="revealAnswer()">Atskleisti atsakymą</button><button class="alt" onclick="nextQ()">Kitas klausimas →</button></div><button class="red" onclick="endGame()">Baigti žaidimą</button></div>
+<div class="card"><h2>Rezultatų lentelė</h2><div id="hostScores" class="muted">Dar nėra rezultatų.</div></div></section>
+<section id="player" class="hidden">
+<div class="card"><span class="tag">ŽAIDĖJO EKRANAS</span><h2 id="welcome"></h2><div id="playerStatus" class="status">Jungiamasi…</div><div class="tag" id="playerRound"></div><div class="question" id="playerQ">Laukiama vedėjo…</div><div id="playerOpts"></div><div id="answerMsg" class="status"></div></div>
+<div class="card"><h2>Tavo taškai</h2><div class="code" id="myPoints">0</div><h2>Lyderių lentelė</h2><div id="playerScores"></div></div></section>
+<section id="finished" class="card hidden"><h2>🏆 Žaidimas baigtas!</h2><div id="finalBoard"></div><button onclick="location.reload()">Grįžti į pradžią</button></section>
+</main>
+<script>
+const Q=[
+["Kalėdos","Kurią dieną Lietuvoje tradiciškai valgoma Kūčių vakarienė?",["Gruodžio 24 d.","Gruodžio 25 d.","Gruodžio 26 d.","Sausio 1 d."],0],
+["Kalėdos","Kiek patiekalų tradiciškai dedama ant Kūčių stalo?",["7","9","12","15"],2],
+["Kalėdos","Koks augalas dažnai kabinamas per Kalėdas, po kuriuo tradiciškai bučiuojamasi?",["Amalas","Papartis","Kadagys","Eglės šaka"],0],
+["Kalėdos","Su kuria šalimi dažnai siejama šiuolaikinės Kalėdų eglutės tradicija?",["Vokietija","Ispanija","Graikija","Portugalija"],0],
+["Kalėdos","Ką pagal tradiciją Kūčių vakarą traukdavo iš po staltiesės?",["Šiaudą","Monetą","Žvakę","Obuolį"],0],
+["Pasaulis","Kokia yra didžiausia pasaulio valstybė pagal plotą?",["Kanada","Kinija","Rusija","JAV"],2],
+["Pasaulis","Kuriame žemyne yra Egiptas?",["Azijoje","Afrikoje","Europoje","Pietų Amerikoje"],1],
+["Pasaulis","Kokia yra Japonijos sostinė?",["Kiotas","Osaka","Tokijas","Hirošima"],2],
+["Pasaulis","Kuri planeta vadinama Raudonąja planeta?",["Venera","Marsas","Jupiteris","Merkurijus"],1],
+["Pasaulis","Kiek spalvų tradiciškai turi vaivorykštė?",["5","6","7","8"],2],
+["Kinas ir muzika","Kas atliko dainą „Last Christmas“?",["ABBA","Wham!","Queen","Modern Talking"],1],
+["Kinas ir muzika","Kaip vadinasi berniukas filme „Vienas namuose“?",["Kevin","Daniel","Charlie","Harry"],0],
+["Kinas ir muzika","Kuri grupė atliko „Bohemian Rhapsody“?",["The Beatles","Queen","AC/DC","U2"],1],
+["Kinas ir muzika","Koks žalias personažas nemėgsta Kalėdų?",["Šrekas","Grinčas","Halkas","Sulley"],1],
+["Kinas ir muzika","Kuris instrumentas turi klavišus, stygas ir plaktukėlius?",["Gitara","Smuikas","Fortepijonas","Fleita"],2],
+["Gudručių kampas","Kiek mėnesių turi 28 dienas?",["1","2","6","12"],3],
+["Gudručių kampas","5 mašinos pagamina 5 detales per 5 min. Per kiek min. 100 mašinų pagamins 100 detalių?",["5","20","100","500"],0],
+["Gudručių kampas","Kas sunkiau: kilogramas pūkų ar kilogramas geležies?",["Pūkai","Geležis","Vienodai","Priklauso nuo tūrio"],2],
+["Gudručių kampas","Kiek kartų galima atimti 10 iš 100?",["1","9","10","Neribotai"],0],
+["Gudručių kampas","Kuris skaičius netinka sekai: 2, 4, 8, 16, 31, 64?",["8","16","31","64"],2],
+["Šeimos finalas","Kiek kojų turi 3 katės ir 2 vištos kartu?",["14","16","18","20"],1],
+["Šeimos finalas","Jei šiandien trečiadienis, kokia savaitės diena bus po 10 dienų?",["Penktadienis","Šeštadienis","Sekmadienis","Pirmadienis"],1],
+["Šeimos finalas","Kuris iš šių gyvūnų žiemoja tikro žiemos miego režimu?",["Rudasis lokys","Ežys","Lapė","Briedis"],1],
+["Šeimos finalas","Kiek raidžių yra lietuviškoje abėcėlėje?",["29","30","32","33"],3],
+["Šeimos finalas","Kuris mėnuo turi mažiausiai dienų?",["Sausis","Vasaris","Birželis","Lapkritis"],1]
+];
+let peer=null,host=false,room='',connections={},players={},myId='',current=-1,revealed=false,gameStarted=false,selected=null;
+function show(id){['home','join','host','player','finished'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
+function scores(){return Object.values(players).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name,'lt'))}
+function board(id){let a=scores();document.getElementById(id).innerHTML=a.length?a.map((p,i)=>`<div class="score"><span>${i+1}. ${esc(p.name)}</span><b>${p.score} tšk.</b></div>`).join(''):'Dar nėra žaidėjų.'}
+function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function hostStart(){host=true;show('host');room=String(Math.floor(100000+Math.random()*900000));document.getElementById('pinOut').textContent=room;peer=new Peer('kaledu-mushis-'+room);peer.on('open',()=>{document.getElementById('hostStatus').textContent='Kambarys paruoštas. Pasidalink 6 skaitmenų kodu.'});peer.on('connection',c=>{connections[c.peer]=c;c.on('data',d=>hostMessage(c,d));c.on('close',()=>{delete connections[c.peer];delete players[c.peer];refreshHost()});c.on('open',()=>{});});peer.on('error',e=>{document.getElementById('hostStatus').textContent='Ryšio klaida: '+e.type+'. Pabandyk atnaujinti puslapį.'});}
+function hostMessage(c,d){if(d.type==='join'){if(!d.name)return;players[c.peer]={name:String(d.name).slice(0,24),score:0,answer:null};c.send({type:'state',room,started:gameStarted,current,revealed,players,questions:Q.length});refreshHost();broadcast();}if(d.type==='answer'&&players[c.peer]&&gameStarted&&current>=0&&!revealed){let p=players[c.peer];if(p.answer!==null)return;p.answer=d.choice;if(d.choice===Q[current][3])p.score+=10;refreshHost();broadcast();}}
+function refreshHost(){document.getElementById('hostPlayers').innerHTML=Object.values(players).length?Object.values(players).map(p=>'• '+esc(p.name)).join('<br>'):'Laukiama žaidėjų…';document.getElementById('startBtn').disabled=!Object.keys(players).length;board('hostScores')}
+function broadcast(){Object.entries(connections).forEach(([id,c])=>{if(c.open)c.send({type:'state',room,started:gameStarted,current,revealed,players,myKey:id,questions:Q.length})})}
+function renderHost(){if(current<0){document.getElementById('hostRound').textContent='PASIRUOŠĘ';document.getElementById('hostQ').textContent='Paspausk „Pradėti žaidimą“. ';document.getElementById('hostOpts').innerHTML='';return}let q=Q[current];document.getElementById('hostRound').textContent=`${q[0].toUpperCase()} · KLAUSIMAS ${current+1}/25`;document.getElementById('hostQ').textContent=q[1];document.getElementById('hostOpts').innerHTML=q[2].map((x,i)=>`<div class="choice ${revealed&&i===q[3]?'good':''}">${'ABCD'[i]}. ${esc(x)}</div>`).join('');}
+function startGame(){if(!Object.keys(players).length)return;gameStarted=true;current=0;revealed=false;Object.values(players).forEach(p=>p.answer=null);renderHost();broadcast()}
+function revealAnswer(){if(current<0)return;revealed=true;renderHost();broadcast()}
+function nextQ(){if(!gameStarted)return;if(current>=Q.length-1){endGame();return}current++;revealed=false;Object.values(players).forEach(p=>p.answer=null);renderHost();broadcast()}
+function endGame(){gameStarted=false;revealed=true;broadcast();document.getElementById('finalBoard').innerHTML=scores().map((p,i)=>`<div class="score"><span>${i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.'} ${esc(p.name)}</span><b>${p.score} tšk.</b></div>`).join('');show('finished')}
+function copyPin(){navigator.clipboard?.writeText(room).then(()=>alert('Kodas nukopijuotas: '+room)).catch(()=>alert('Kambario kodas: '+room))}
+function joinRoom(){let n=document.getElementById('pname').value.trim(),r=document.getElementById('pinInput').value.trim();if(!n||!/^\d{6}$/.test(r)){alert('Įvesk vardą ir 6 skaitmenų kodą.');return}room=r;show('player');document.getElementById('welcome').textContent='Sveikas, '+n+'!';document.getElementById('playerStatus').textContent='Jungiamasi prie kambario…';peer=new Peer();peer.on('open',(id)=>{myId=id;let c=peer.connect('kaledu-mushis-'+room,{reliable:true});c.on('open',()=>{conn=c;c.send({type:'join',name:n});document.getElementById('playerStatus').textContent='Prisijungei! Laukiama vedėjo.'});c.on('data',playerMessage);c.on('error',()=>document.getElementById('playerStatus').textContent='Nepavyko prisijungti. Patikrink kambario kodą.');});peer.on('error',e=>document.getElementById('playerStatus').textContent='Ryšio klaida: '+e.type+'.');}
+let conn=null;
+function playerMessage(s){if(s.type!=='state')return;if(!s.started){document.getElementById('playerStatus').textContent='Laukiama, kol vedėjas pradės žaidimą…';return}if(s.current<0)return;let p=s.players[s.myKey];let q=Q[s.current];document.getElementById('playerRound').textContent=`${q[0].toUpperCase()} · ${s.current+1}/25`;document.getElementById('playerQ').textContent=q[1];let my=s.players[s.myKey];document.getElementById('myPoints').textContent=my?my.score:0;boardPlayer(s.players);let answered=my&&my.answer!==null;document.getElementById('answerMsg').textContent=answered?(s.revealed?(my.answer===q[3]?'Teisingai! +10 taškų.':'Šįkart nepataikei.'):'Atsakymas pateiktas – laukiame kitų.'):'Pasirink atsakymą.';document.getElementById('playerOpts').innerHTML=q[2].map((x,i)=>`<button class="choice ${answered&&my.answer===i?'chosen':''} ${s.revealed&&i===q[3]?'good':''}" ${answered||s.revealed?'disabled':''} onclick="sendAnswer(${i})">${'ABCD'[i]}. ${esc(x)}</button>`).join('');if(!s.revealed)document.getElementById('playerStatus').textContent='Atsakyk į klausimą!';else document.getElementById('playerStatus').textContent='Atsakymas atskleistas.';}
+function peerIdHost(){return myId}
+function boardPlayer(ps){let a=Object.values(ps).sort((x,y)=>y.score-x.score);document.getElementById('playerScores').innerHTML=a.map((p,i)=>`<div class="score"><span>${i+1}. ${esc(p.name)}</span><b>${p.score}</b></div>`).join('')}
+function sendAnswer(i){if(conn&&conn.open){conn.send({type:'answer',choice:i});document.getElementById('answerMsg').textContent='Atsakymas pateiktas!';}}
+const oldJoin=joinRoom;
+</script></body></html>
